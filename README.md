@@ -177,8 +177,11 @@ If the request attribute contains an RBAC `ActorInterface`, it is used directly.
 `AuthorizeMiddleware` resolves permission metadata in this order:
 
 1. a non-empty string request attribute `sirix.rbac.permission`;
-2. matched route option `sirix.rbac.permission`;
-3. if missing, reject the request unless permissive mode is explicitly enabled.
+2. matched route option `sirix.rbac.permissions`: a list of `['permission' => string, 'context' => array]` entries, **all of which are required**;
+3. matched route option `sirix.rbac.permission`;
+4. if missing, reject the request unless permissive mode is explicitly enabled.
+
+The request attribute replaces route permissions. A non-empty `sirix.rbac.permissions` list takes precedence over the single `sirix.rbac.permission` option. Entries are checked in list order and the first denied permission stops the request. In strict mode the whole list is validated before any check runs: a list entry without a non-empty string `permission`, or a `sirix.rbac.permissions` value that is not an array, rejects the request. In permissive mode invalid entries are skipped; if none remain, resolution continues with the single option.
 
 An empty, whitespace-only, or non-string request attribute is ignored, so it cannot shadow a permission declared on the matched route.
 
@@ -198,8 +201,8 @@ Place `AuthorizeMiddleware` after Mezzio's routing middleware so matched route o
 
 Context follows the same order:
 
-1. request attribute `sirix.rbac.context`;
-2. matched route option `sirix.rbac.context`;
+1. request attribute `sirix.rbac.context` (applied to every listed permission);
+2. the list entry's `context`, or matched route option `sirix.rbac.context` for a single permission;
 3. empty array.
 
 Context values map request attributes into rule context:
@@ -227,11 +230,25 @@ $app->post('/posts/:id', [
 ]);
 ```
 
+To require several permissions, set a list instead:
+
+```php
+$app->post('/posts/:id/publish', [
+    AuthorizeMiddleware::class,
+    PublishPostHandler::class,
+], 'post.publish')->setOptions([
+    RbacAttribute::Permissions->value => [
+        ['permission' => 'posts.update', 'context' => ['postId' => 'id']],
+        ['permission' => 'posts.publish', 'context' => []],
+    ],
+]);
+```
+
 You can also set a non-empty string request attribute before `AuthorizeMiddleware` runs. Such an attribute takes precedence over route options.
 
 ### With `sirix/mezzio-routing-attributes`
 
-When used with `sirix/mezzio-routing-attributes:^1.0`, `#[Can]` implements `RouteAttributeModifierInterface`. It injects `AuthorizeMiddleware` into the route pipeline and stores permission/context in route options.
+When used with `sirix/mezzio-routing-attributes:^1.4`, `#[Can]` implements `AggregatingRouteAttributeModifierInterface`. It injects `AuthorizeMiddleware` into the route pipeline once and appends its permission/context to the `sirix.rbac.permissions` route option.
 
 ```php
 use Psr\Http\Message\ResponseInterface;
@@ -250,6 +267,24 @@ final class PostHandler implements RequestHandlerInterface
     }
 }
 ```
+
+Several `#[Can]` on one route are **all required**, including a class-level `#[Can]` combined with a method-level one. Class-level permissions are checked first, then method-level ones in declaration order, and `AuthorizeMiddleware` runs once:
+
+```php
+#[Can('admin.access')]
+final class OrdersAdminAction
+{
+    #[Get('/admin/orders/export', name: 'admin.orders.export')]
+    #[Can('orders.view')]
+    #[Can('orders.export')]
+    public function export(ServerRequestInterface $request): ResponseInterface
+    {
+        // Requires admin.access AND orders.view AND orders.export.
+    }
+}
+```
+
+A non-empty request attribute `sirix.rbac.permission` still replaces these route permissions.
 
 No manual middleware registration is needed for routes discovered by `sirix/mezzio-routing-attributes`.
 

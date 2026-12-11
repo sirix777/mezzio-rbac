@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-11
+
+### Fixed
+- Repeated `#[Can]` attributes, and `#[Can]` on both a class and its method, silently enforced only the
+  last permission. Every applicable `#[Can]` is now required, and `AuthorizeMiddleware` runs once per route.
+
+### Added
+- `RbacAttribute::Permissions` route option (`sirix.rbac.permissions`): a list of
+  `['permission' => string, 'context' => array]` entries that are all required. It takes precedence over
+  the single `sirix.rbac.permission` option and can be set on manually configured routes.
+
+### Changed
+- `#[Can]` implements `AggregatingRouteAttributeModifierInterface`.
+- Requires `sirix/mezzio-routing-contracts` `^1.2.1`; conflicts with `sirix/mezzio-routing-attributes` `<1.4`.
+
+### Deprecated
+- `CanAttributeExtractor`: its lookup, where method attributes replace class attributes, does not match
+  route authorization semantics. It will be removed in 3.0.
+
 ## [2.1.0] - 2026-11-22
 
 ### Added
