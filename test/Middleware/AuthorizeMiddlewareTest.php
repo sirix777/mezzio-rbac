@@ -633,7 +633,11 @@ final class AuthorizeMiddlewareTest extends TestCase
     {
         $guard = $this->createStub(RequestGuardInterface::class);
         $guard->method('authorize')
-            ->willReturnCallback(static function(ServerRequestInterface $request, string $permission, array $context = []) use (&$calls, $deniedPermission): void {
+            ->willReturnCallback(static function(
+                ServerRequestInterface $request,
+                string $permission,
+                array $context = [],
+            ) use (&$calls, $deniedPermission): void {
                 $calls[] = [$permission, $context];
 
                 if ($permission === $deniedPermission) {
