@@ -319,8 +319,14 @@ final class AuthorizeMiddlewareTest extends TestCase
     {
         $request = $this->request([], $this->routeResult([
             RbacAttribute::Permissions->value => [
-                ['permission' => 'a', 'context' => []],
-                ['permission' => 'b', 'context' => []],
+                [
+                    'permission' => 'a',
+                    'context'    => [],
+                ],
+                [
+                    'permission' => 'b',
+                    'context'    => [],
+                ],
             ],
         ]));
 
@@ -339,9 +345,18 @@ final class AuthorizeMiddlewareTest extends TestCase
     {
         $request = $this->request([], $this->routeResult([
             RbacAttribute::Permissions->value => [
-                ['permission' => 'a', 'context' => []],
-                ['permission' => 'b', 'context' => []],
-                ['permission' => 'c', 'context' => []],
+                [
+                    'permission' => 'a',
+                    'context'    => [],
+                ],
+                [
+                    'permission' => 'b',
+                    'context'    => [],
+                ],
+                [
+                    'permission' => 'c',
+                    'context'    => [],
+                ],
             ],
         ]));
 
@@ -364,10 +379,20 @@ final class AuthorizeMiddlewareTest extends TestCase
     #[Test]
     public function resolvesContextPerListedPermission(): void
     {
-        $request = $this->request(['id' => '7'], $this->routeResult([
+        $request = $this->request([
+            'id' => '7',
+        ], $this->routeResult([
             RbacAttribute::Permissions->value => [
-                ['permission' => 'a', 'context' => ['postId' => 'id']],
-                ['permission' => 'b', 'context' => []],
+                [
+                    'permission' => 'a',
+                    'context'    => [
+                        'postId' => 'id',
+                    ],
+                ],
+                [
+                    'permission' => 'b',
+                    'context'    => [],
+                ],
             ],
         ]));
 
@@ -376,19 +401,32 @@ final class AuthorizeMiddlewareTest extends TestCase
             ->process($request, $this->handlerReturning($this->createStub(ResponseInterface::class)))
         ;
 
-        self::assertSame([['a', ['postId' => '7']], ['b', []]], $calls);
+        self::assertSame([[
+            'a', [
+                'postId' => '7',
+            ]], ['b', []]], $calls);
     }
 
     #[Test]
     public function requestAttributeContextOverridesEveryListedContext(): void
     {
         $request = $this->request([
-            RbacAttribute::Context->value => ['k' => 'id'],
+            RbacAttribute::Context->value => [
+                'k' => 'id',
+            ],
             'id'                          => '7',
         ], $this->routeResult([
             RbacAttribute::Permissions->value => [
-                ['permission' => 'a', 'context' => ['postId' => 'id']],
-                ['permission' => 'b', 'context' => []],
+                [
+                    'permission' => 'a',
+                    'context'    => [
+                        'postId' => 'id',
+                    ],
+                ],
+                [
+                    'permission' => 'b',
+                    'context'    => [],
+                ],
             ],
         ]));
 
@@ -397,7 +435,13 @@ final class AuthorizeMiddlewareTest extends TestCase
             ->process($request, $this->handlerReturning($this->createStub(ResponseInterface::class)))
         ;
 
-        self::assertSame([['a', ['k' => '7']], ['b', ['k' => '7']]], $calls);
+        self::assertSame([[
+            'a', [
+                'k' => '7',
+            ]], [
+                'b', [
+                    'k' => '7',
+                ]]], $calls);
     }
 
     #[Test]
@@ -407,7 +451,10 @@ final class AuthorizeMiddlewareTest extends TestCase
             RbacAttribute::Permission->value => 'x',
         ], $this->routeResult([
             RbacAttribute::Permissions->value => [
-                ['permission' => 'a', 'context' => []],
+                [
+                    'permission' => 'a',
+                    'context'    => [],
+                ],
             ],
         ]));
 
@@ -424,9 +471,12 @@ final class AuthorizeMiddlewareTest extends TestCase
     {
         $request = $this->request([], $this->routeResult([
             RbacAttribute::Permissions->value => [
-                ['permission' => 'a', 'context' => []],
+                [
+                    'permission' => 'a',
+                    'context'    => [],
+                ],
             ],
-            RbacAttribute::Permission->value => 'legacy',
+            RbacAttribute::Permission->value  => 'legacy',
         ]));
 
         $calls = [];
@@ -453,29 +503,16 @@ final class AuthorizeMiddlewareTest extends TestCase
         self::assertSame([['legacy', []]], $calls);
     }
 
-    /**
-     * @return iterable<string, array{mixed}>
-     */
-    public static function invalidListEntries(): iterable
-    {
-        yield 'not an array' => ['a'];
-
-        yield 'empty array' => [[]];
-
-        yield 'empty permission' => [['permission' => '']];
-
-        yield 'whitespace permission' => [['permission' => '   ']];
-
-        yield 'non-string permission' => [['permission' => 5]];
-    }
-
     #[Test]
     #[DataProvider('invalidListEntries')]
     public function strictModeRejectsListWithInvalidEntryBeforeAnyCheck(mixed $invalidEntry): void
     {
         $request = $this->request([], $this->routeResult([
             RbacAttribute::Permissions->value => [
-                ['permission' => 'ok', 'context' => []],
+                [
+                    'permission' => 'ok',
+                    'context'    => [],
+                ],
                 $invalidEntry,
             ],
         ]));
@@ -516,7 +553,10 @@ final class AuthorizeMiddlewareTest extends TestCase
         $request = $this->request([], $this->routeResult([
             RbacAttribute::Permissions->value => [
                 $invalidEntry,
-                ['permission' => 'ok', 'context' => []],
+                [
+                    'permission' => 'ok',
+                    'context'    => [],
+                ],
             ],
         ]));
 
@@ -528,11 +568,35 @@ final class AuthorizeMiddlewareTest extends TestCase
         self::assertSame([['ok', []]], $calls);
     }
 
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function invalidListEntries(): iterable
+    {
+        yield 'not an array' => ['a'];
+
+        yield 'empty array' => [[]];
+
+        yield 'empty permission' => [[
+            'permission' => '',
+        ]];
+
+        yield 'whitespace permission' => [[
+            'permission' => '   ',
+        ]];
+
+        yield 'non-string permission' => [[
+            'permission' => 5,
+        ]];
+    }
+
     #[Test]
     public function permissiveModeFallsBackToLegacyWhenAllEntriesInvalid(): void
     {
         $request = $this->request([], $this->routeResult([
-            RbacAttribute::Permissions->value => [['permission' => ''], 'a'],
+            RbacAttribute::Permissions->value => [[
+                'permission' => '',
+            ], 'a'],
             RbacAttribute::Permission->value  => 'legacy',
         ]));
 

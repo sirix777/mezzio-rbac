@@ -29,7 +29,9 @@ final class CanTest extends TestCase
     public function contributesAuthorizeMiddlewareUnderStableKey(): void
     {
         self::assertSame(
-            ['sirix.rbac.authorize' => AuthorizeMiddleware::class],
+            [
+                'sirix.rbac.authorize' => AuthorizeMiddleware::class,
+            ],
             (new Can('posts.read'))->getUniqueMiddleware(),
         );
     }
@@ -54,12 +56,21 @@ final class CanTest extends TestCase
     #[Test]
     public function mergeDefaultsStartsListAndKeepsOtherDefaults(): void
     {
-        $defaults = (new Can('posts.update', ['post' => 'id']))->mergeDefaults(['foo' => 'bar']);
+        $defaults = (new Can('posts.update', [
+            'post' => 'id',
+        ]))->mergeDefaults([
+            'foo' => 'bar',
+        ]);
 
         self::assertSame([
             'foo'                    => 'bar',
             'sirix.rbac.permissions' => [
-                ['permission' => 'posts.update', 'context' => ['post' => 'id']],
+                [
+                    'permission' => 'posts.update',
+                    'context'    => [
+                        'post' => 'id',
+                    ],
+                ],
             ],
         ], $defaults);
     }
@@ -68,21 +79,36 @@ final class CanTest extends TestCase
     public function mergeDefaultsAppendsToExistingList(): void
     {
         $defaults = (new Can('a'))->mergeDefaults([]);
-        $defaults = (new Can('b', ['x' => 'y']))->mergeDefaults($defaults);
+        $defaults = (new Can('b', [
+            'x' => 'y',
+        ]))->mergeDefaults($defaults);
 
         self::assertSame([
-            ['permission' => 'a', 'context' => []],
-            ['permission' => 'b', 'context' => ['x' => 'y']],
+            [
+                'permission' => 'a',
+                'context'    => [],
+            ],
+            [
+                'permission' => 'b',
+                'context'    => [
+                    'x' => 'y',
+                ],
+            ],
         ], $defaults[RbacAttribute::Permissions->value]);
     }
 
     #[Test]
     public function mergeDefaultsReplacesNonListValue(): void
     {
-        $defaults = (new Can('a'))->mergeDefaults(['sirix.rbac.permissions' => 'garbage']);
+        $defaults = (new Can('a'))->mergeDefaults([
+            'sirix.rbac.permissions' => 'garbage',
+        ]);
 
         self::assertSame(
-            [['permission' => 'a', 'context' => []]],
+            [[
+                'permission' => 'a',
+                'context'    => [],
+            ]],
             $defaults['sirix.rbac.permissions'],
         );
     }

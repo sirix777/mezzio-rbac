@@ -17,6 +17,6 @@ final class RepeatedCanHandler
     #[Can('orders.export', ['orderId' => 'id'])]
     public function __invoke(ServerRequestInterface $request): ResponseInterface
     {
-        throw new LogicException('Not dispatched in tests.');
+        throw new LogicException('Not dispatched in tests: ' . $request->getMethod());
     }
 }

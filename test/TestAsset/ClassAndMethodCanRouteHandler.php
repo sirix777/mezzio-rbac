@@ -17,6 +17,6 @@ final class ClassAndMethodCanRouteHandler
     #[Can('orders.view')]
     public function list(ServerRequestInterface $request): ResponseInterface
     {
-        throw new LogicException('Not dispatched in tests.');
+        throw new LogicException('Not dispatched in tests: ' . $request->getMethod());
     }
 }

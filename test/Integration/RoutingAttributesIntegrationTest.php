@@ -43,23 +43,21 @@ final class RoutingAttributesIntegrationTest extends TestCase
         }
     }
 
-    /**
-     * @return iterable<string, array{bool}>
-     */
-    public static function cacheModes(): iterable
-    {
-        yield 'uncached' => [false];
-
-        yield 'compiled' => [true];
-    }
-
     #[Test]
     #[DataProvider('cacheModes')]
     public function repeatedCanListsEveryPermission(bool $compiled): void
     {
         self::assertSame([
-            ['permission' => 'orders.view', 'context' => []],
-            ['permission' => 'orders.export', 'context' => ['orderId' => 'id']],
+            [
+                'permission' => 'orders.view',
+                'context'    => [],
+            ],
+            [
+                'permission' => 'orders.export',
+                'context'    => [
+                    'orderId' => 'id',
+                ],
+            ],
         ], $this->routeOptions('repeated', $compiled)[RbacAttribute::Permissions->value]);
     }
 
@@ -68,8 +66,14 @@ final class RoutingAttributesIntegrationTest extends TestCase
     public function classAndMethodCanListsBothClassFirst(bool $compiled): void
     {
         self::assertSame([
-            ['permission' => 'admin.access', 'context' => []],
-            ['permission' => 'orders.view', 'context' => []],
+            [
+                'permission' => 'admin.access',
+                'context'    => [],
+            ],
+            [
+                'permission' => 'orders.view',
+                'context'    => [],
+            ],
         ], $this->routeOptions('admin.orders', $compiled)[RbacAttribute::Permissions->value]);
     }
 
@@ -83,6 +87,16 @@ final class RoutingAttributesIntegrationTest extends TestCase
             self::assertIsString($display);
             self::assertSame(1, substr_count($display, AuthorizeMiddleware::class), $routeName);
         }
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function cacheModes(): iterable
+    {
+        yield 'uncached' => [false];
+
+        yield 'compiled' => [true];
     }
 
     /**
@@ -119,7 +133,9 @@ final class RoutingAttributesIntegrationTest extends TestCase
         $container->setService('config', [
             'routing_attributes' => [
                 'classes'  => [RepeatedCanHandler::class, ClassAndMethodCanRouteHandler::class],
-                'handlers' => ['mode' => 'callable'],
+                'handlers' => [
+                    'mode' => 'callable',
+                ],
                 'cache'    => [
                     'enabled' => $compiled,
                     'file'    => $this->cacheFile,

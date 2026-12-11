@@ -53,11 +53,16 @@ final readonly class Can implements AggregatingRouteAttributeModifierInterface
             'context'    => $this->context,
         ];
 
-        return [...$defaults, $key => $permissions];
+        return [
+            ...$defaults,
+            $key => $permissions,
+        ];
     }
 
     public function getUniqueMiddleware(): array
     {
-        return ['sirix.rbac.authorize' => AuthorizeMiddleware::class];
+        return [
+            'sirix.rbac.authorize' => AuthorizeMiddleware::class,
+        ];
     }
 }
