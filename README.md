@@ -286,6 +286,8 @@ final class OrdersAdminAction
 
 A non-empty request attribute `sirix.rbac.permission` still replaces these route permissions.
 
+When upgrading from a release before 2.2.0 with the routing-attributes compiled route cache enabled, re-warm the cache (`routing-attributes:cache:warmup`) or change `routing_attributes.cache.release`: an artifact built earlier keeps the old metadata, in which only the last `#[Can]` was enforced.
+
 No manual middleware registration is needed for routes discovered by `sirix/mezzio-routing-attributes`.
 
 ## Integration with `sirix/mezzio-authentication`

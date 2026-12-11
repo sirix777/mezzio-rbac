@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Repeated `#[Can]` attributes, and `#[Can]` on both a class and its method, silently enforced only the
   last permission. Every applicable `#[Can]` is now required, and `AuthorizeMiddleware` runs once per route.
+  **Upgrade note:** routes compiled into a `sirix/mezzio-routing-attributes` route cache before this release keep
+  the old last-wins metadata. Re-warm the cache (`routing-attributes:cache:warmup`) or change `cache.release`
+  when deploying this version.
 
 ### Added
 - `RbacAttribute::Permissions` route option (`sirix.rbac.permissions`): a list of
