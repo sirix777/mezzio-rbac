@@ -250,6 +250,16 @@ You can also set a non-empty string request attribute before `AuthorizeMiddlewar
 
 When used with `sirix/mezzio-routing-attributes:^1.4`, `#[Can]` implements `AggregatingRouteAttributeModifierInterface`. It injects `AuthorizeMiddleware` into the route pipeline once and appends its permission/context to the `sirix.rbac.permissions` route option.
 
+> [!WARNING]
+> Since 2.2.0 `#[Can]` contributes `AuthorizeMiddleware` only through `AggregatingRouteAttributeModifierInterface::getUniqueMiddleware()` (key `sirix.rbac.authorize`); `getMiddleware()` returns an empty list. A route integration that only reads `getMiddleware()` adds no authorization at all. Composer prevents this for `sirix/mezzio-routing-attributes` (<1.4 conflicts).
+>
+> To migrate any other integration that consumes `RouteAttributeModifierInterface`:
+>
+> - add each modifier's `getUniqueMiddleware()` entries to the route pipeline, at most once per key;
+> - build route options with `mergeDefaults()` so every `#[Can]` lands in `sirix.rbac.permissions` (`getDefaults()` still returns the single `sirix.rbac.permission`/`sirix.rbac.context` pair of one attribute only).
+>
+> If the integration cannot be changed, add `AuthorizeMiddleware` to those routes by hand.
+
 ```php
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;

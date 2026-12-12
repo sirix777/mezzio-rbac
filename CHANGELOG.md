@@ -22,7 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the single `sirix.rbac.permission` option and can be set on manually configured routes.
 
 ### Changed
-- `#[Can]` implements `AggregatingRouteAttributeModifierInterface`.
+- `#[Can]` implements `AggregatingRouteAttributeModifierInterface` and contributes `AuthorizeMiddleware` as unique
+  middleware under `sirix.rbac.authorize`; `getMiddleware()` now returns an empty list. A route integration other
+  than `sirix/mezzio-routing-attributes` that reads only `getMiddleware()` no longer adds authorization; see the
+  README migration note.
 - Requires `sirix/mezzio-routing-contracts` `^1.2.1`; conflicts with `sirix/mezzio-routing-attributes` `<1.4`.
 - Development: dropped Rector's `SetList::NAMING` from `rector.php`; Rector 2.9 removed the set.
 
