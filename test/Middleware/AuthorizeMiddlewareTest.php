@@ -467,6 +467,39 @@ final class AuthorizeMiddlewareTest extends TestCase
     }
 
     #[Test]
+    public function requestAttributePermissionKeepsLastListedContext(): void
+    {
+        $request = $this->request([
+            RbacAttribute::Permission->value => 'x',
+            'id'                             => 42,
+        ], $this->routeResult([
+            RbacAttribute::Permissions->value => [
+                [
+                    'permission' => 'a',
+                    'context'    => [
+                        'ignored' => 'id',
+                    ],
+                ],
+                [
+                    'permission' => 'b',
+                    'context'    => [
+                        'orderId' => 'id',
+                    ],
+                ],
+            ],
+        ]));
+
+        $calls = [];
+        (new AuthorizeMiddleware($this->recordingGuard($calls)))
+            ->process($request, $this->handlerReturning($this->createStub(ResponseInterface::class)))
+        ;
+
+        self::assertSame([['x', [
+            'orderId' => 42,
+        ]]], $calls);
+    }
+
+    #[Test]
     public function listWinsOverLegacySingleRouteOption(): void
     {
         $request = $this->request([], $this->routeResult([

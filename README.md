@@ -202,7 +202,7 @@ Place `AuthorizeMiddleware` after Mezzio's routing middleware so matched route o
 Context follows the same order:
 
 1. request attribute `sirix.rbac.context` (applied to every listed permission);
-2. the list entry's `context`, or matched route option `sirix.rbac.context` for a single permission;
+2. the list entry's `context`, or matched route option `sirix.rbac.context` for a single permission (when the `sirix.rbac.permission` request attribute replaces a list and that option is absent, the last list entry's `context`);
 3. empty array.
 
 Context values map request attributes into rule context:

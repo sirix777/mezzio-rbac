@@ -14,6 +14,7 @@ use Sirix\Mezzio\Rbac\Exception\AuthorizationException;
 use Sirix\Mezzio\Rbac\RbacAttribute;
 use stdClass;
 
+use function end;
 use function is_array;
 use function is_int;
 use function is_string;
@@ -40,7 +41,7 @@ final readonly class AuthorizeMiddleware implements MiddlewareInterface
     {
         $permission = $this->nonEmptyPermission($serverRequest->getAttribute(RbacAttribute::Permission->value));
         if (null !== $permission) {
-            return [[$permission, $this->resolveRawContext($serverRequest)]];
+            return [[$permission, $this->resolveRawContext($serverRequest, $this->lastListedContext($serverRequest))]];
         }
 
         $requirements = $this->resolveListedRequirements($serverRequest);
@@ -119,7 +120,7 @@ final readonly class AuthorizeMiddleware implements MiddlewareInterface
         );
     }
 
-    private function resolveRawContext(ServerRequestInterface $serverRequest): mixed
+    private function resolveRawContext(ServerRequestInterface $serverRequest, mixed $fallback = []): mixed
     {
         $missing = new stdClass();
         $context = $serverRequest->getAttribute(RbacAttribute::Context->value, $missing);
@@ -128,7 +129,22 @@ final readonly class AuthorizeMiddleware implements MiddlewareInterface
             return $context;
         }
 
-        return $this->resolveRouteOption($serverRequest, RbacAttribute::Context->value) ?? [];
+        return $this->resolveRouteOption($serverRequest, RbacAttribute::Context->value) ?? $fallback;
+    }
+
+    /**
+     * Context of the last listed entry, matching the last-wins defaults of pre-list #[Can] routes.
+     */
+    private function lastListedContext(ServerRequestInterface $serverRequest): mixed
+    {
+        $entries = $this->resolveRouteOption($serverRequest, RbacAttribute::Permissions->value);
+        if (! is_array($entries) || [] === $entries) {
+            return [];
+        }
+
+        $entry = end($entries);
+
+        return is_array($entry) ? $entry['context'] ?? [] : [];
     }
 
     private function resolveRouteOption(ServerRequestInterface $serverRequest, string $key): mixed

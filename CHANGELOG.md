@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   **Upgrade note:** routes compiled into a `sirix/mezzio-routing-attributes` route cache before this release keep
   the old last-wins metadata. Re-warm the cache (`routing-attributes:cache:warmup`) or change `cache.release`
   when deploying this version.
+  When a `sirix.rbac.permission` request attribute replaces listed permissions, the context still falls back to the
+  last `#[Can]`'s context, as before.
 
 ### Added
 - `RbacAttribute::Permissions` route option (`sirix.rbac.permissions`): a list of
