@@ -14,6 +14,7 @@ use Sirix\Mezzio\Rbac\Exception\AuthorizationException;
 use Sirix\Mezzio\Rbac\RbacAttribute;
 use stdClass;
 
+use function end;
 use function is_array;
 use function is_int;
 use function is_string;
@@ -25,48 +26,101 @@ final readonly class AuthorizeMiddleware implements MiddlewareInterface
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $permission = $this->resolvePermission($request);
-
-        if (null === $permission) {
-            if ($this->strict) {
-                throw new AuthorizationException(
-                    permission: '',
-                    message: 'Authorization metadata is required.',
-                    publicMessage: 'Forbidden',
-                );
-            }
-
-            return $handler->handle($request);
+        // Requirements are fully resolved (and validated in strict mode) before any check runs.
+        foreach ($this->resolveRequirements($request) as [$permission, $rawContext]) {
+            $this->requestGuard->authorize($request, $permission, $this->resolveContext($request, $rawContext));
         }
-
-        $context = $this->resolveContext(
-            $request,
-            $this->resolveRawContext($request),
-        );
-
-        $this->requestGuard->authorize($request, $permission, $context);
 
         return $handler->handle($request);
     }
 
-    private function resolvePermission(ServerRequestInterface $serverRequest): ?string
+    /**
+     * @return list<array{string, mixed}> permission and raw context pairs, all required
+     */
+    private function resolveRequirements(ServerRequestInterface $serverRequest): array
     {
-        $missing    = new stdClass();
-        $permission = $serverRequest->getAttribute(RbacAttribute::Permission->value, $missing);
-
-        if ($permission !== $missing) {
-            $permission = $this->nonEmptyPermission($permission);
-            if (null !== $permission) {
-                return $permission;
-            }
+        $permission = $this->nonEmptyPermission($serverRequest->getAttribute(RbacAttribute::Permission->value));
+        if (null !== $permission) {
+            return [[$permission, $this->resolveRawContext($serverRequest, $this->lastListedContext($serverRequest))]];
         }
 
-        $permission = $this->resolveRouteOption($serverRequest, RbacAttribute::Permission->value);
+        $requirements = $this->resolveListedRequirements($serverRequest);
+        if ([] !== $requirements) {
+            return $requirements;
+        }
 
-        return $this->nonEmptyPermission($permission);
+        $permission = $this->nonEmptyPermission(
+            $this->resolveRouteOption($serverRequest, RbacAttribute::Permission->value),
+        );
+        if (null !== $permission) {
+            return [[$permission, $this->resolveRawContext($serverRequest)]];
+        }
+
+        if ($this->strict) {
+            throw $this->missingMetadata();
+        }
+
+        return [];
     }
 
-    private function resolveRawContext(ServerRequestInterface $serverRequest): mixed
+    /**
+     * @return list<array{string, mixed}>
+     */
+    private function resolveListedRequirements(ServerRequestInterface $serverRequest): array
+    {
+        $entries = $this->resolveRouteOption($serverRequest, RbacAttribute::Permissions->value);
+        if (null === $entries || [] === $entries) {
+            return [];
+        }
+
+        if (! is_array($entries)) {
+            return $this->rejectInvalidMetadata();
+        }
+
+        $missing        = new stdClass();
+        $requestContext = $serverRequest->getAttribute(RbacAttribute::Context->value, $missing);
+        $requirements   = [];
+        foreach ($entries as $entry) {
+            $permission = is_array($entry) ? $this->nonEmptyPermission($entry['permission'] ?? null) : null;
+            if (null === $permission) {
+                $this->rejectInvalidMetadata();
+
+                continue;
+            }
+
+            $requirements[] = [
+                $permission,
+                $requestContext !== $missing ? $requestContext : ($entry['context'] ?? []),
+            ];
+        }
+
+        return $requirements;
+    }
+
+    /**
+     * Strict mode rejects malformed metadata; permissive mode ignores it.
+     *
+     * @return array{}
+     */
+    private function rejectInvalidMetadata(): array
+    {
+        if ($this->strict) {
+            throw $this->missingMetadata();
+        }
+
+        return [];
+    }
+
+    private function missingMetadata(): AuthorizationException
+    {
+        return new AuthorizationException(
+            permission: '',
+            message: 'Authorization metadata is required.',
+            publicMessage: 'Forbidden',
+        );
+    }
+
+    private function resolveRawContext(ServerRequestInterface $serverRequest, mixed $fallback = []): mixed
     {
         $missing = new stdClass();
         $context = $serverRequest->getAttribute(RbacAttribute::Context->value, $missing);
@@ -75,7 +129,22 @@ final readonly class AuthorizeMiddleware implements MiddlewareInterface
             return $context;
         }
 
-        return $this->resolveRouteOption($serverRequest, RbacAttribute::Context->value) ?? [];
+        return $this->resolveRouteOption($serverRequest, RbacAttribute::Context->value) ?? $fallback;
+    }
+
+    /**
+     * Context of the last listed entry, matching the last-wins defaults of pre-list #[Can] routes.
+     */
+    private function lastListedContext(ServerRequestInterface $serverRequest): mixed
+    {
+        $entries = $this->resolveRouteOption($serverRequest, RbacAttribute::Permissions->value);
+        if (! is_array($entries) || [] === $entries) {
+            return [];
+        }
+
+        $entry = end($entries);
+
+        return is_array($entry) ? $entry['context'] ?? [] : [];
     }
 
     private function resolveRouteOption(ServerRequestInterface $serverRequest, string $key): mixed

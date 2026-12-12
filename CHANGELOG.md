@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-12
+
+### Fixed
+- Repeated `#[Can]` attributes, and `#[Can]` on both a class and its method, silently enforced only the
+  last permission. Every applicable `#[Can]` is now required, and `AuthorizeMiddleware` runs once per route.
+  **Upgrade note:** routes compiled into a `sirix/mezzio-routing-attributes` route cache before this release keep
+  the old last-wins metadata. Re-warm the cache (`routing-attributes:cache:warmup`) or change `cache.release`
+  when deploying this version.
+  When a `sirix.rbac.permission` request attribute replaces listed permissions, the context still falls back to the
+  last `#[Can]`'s context, as before.
+
+### Added
+- `RbacAttribute::Permissions` route option (`sirix.rbac.permissions`): a list of
+  `['permission' => string, 'context' => array]` entries that are all required. It takes precedence over
+  the single `sirix.rbac.permission` option and can be set on manually configured routes.
+
+### Changed
+- `#[Can]` implements `AggregatingRouteAttributeModifierInterface` and contributes `AuthorizeMiddleware` as unique
+  middleware under `sirix.rbac.authorize`; `getMiddleware()` now returns an empty list. A route integration other
+  than `sirix/mezzio-routing-attributes` that reads only `getMiddleware()` no longer adds authorization; see the
+  README migration note.
+- Requires `sirix/mezzio-routing-contracts` `^1.2.1`; conflicts with `sirix/mezzio-routing-attributes` `<1.4`.
+- Development: dropped Rector's `SetList::NAMING` from `rector.php`; Rector 2.9 removed the set.
+
+### Deprecated
+- `CanAttributeExtractor`: its lookup, where method attributes replace class attributes, does not match
+  route authorization semantics. It will be removed in 3.0.
+
 ## [2.1.0] - 2026-11-22
 
 ### Added

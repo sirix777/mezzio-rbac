@@ -26,13 +26,16 @@
         "psr/http-server-handler": "^1.0",
         "psr/http-server-middleware": "^1.0",
         "sirix/container-resolver": "^0.2 || ^1.0",
-        "sirix/mezzio-routing-contracts": "^1.0"
+        "sirix/mezzio-routing-contracts": "^1.2.1"
     },
     "require-dev": {
         "bamarni/composer-bin-plugin": "^1.8",
         "laminas/laminas-servicemanager": "^3.23",
         "phpunit/phpunit": "^12.5",
-        "sirix/mezzio-routing-attributes": "^1.0"
+        "sirix/mezzio-routing-attributes": "^1.4"
+    },
+    "conflict": {
+        "sirix/mezzio-routing-attributes": "<1.4"
     },
     "suggest": {
         "sirix/mezzio-routing-attributes": "For #[Can] attribute integration with attribute-based routing"

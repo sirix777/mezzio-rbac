@@ -9,6 +9,10 @@ use ReflectionClass;
 use ReflectionMethod;
 use Sirix\Mezzio\Rbac\Attribute\Can;
 
+/**
+ * @deprecated since 2.2.0, will be removed in 3.0. Its "method attributes replace class attributes"
+ *             lookup does not reflect route authorization, where every applicable #[Can] is required.
+ */
 final class CanAttributeExtractor
 {
     /**
