@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - `#[Can]` implements `AggregatingRouteAttributeModifierInterface`.
 - Requires `sirix/mezzio-routing-contracts` `^1.2.1`; conflicts with `sirix/mezzio-routing-attributes` `<1.4`.
+- Development: dropped Rector's `SetList::NAMING` from `rector.php`; Rector 2.9 removed the set.
 
 ### Deprecated
 - `CanAttributeExtractor`: its lookup, where method attributes replace class attributes, does not match
