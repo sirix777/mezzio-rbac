@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SirixTest\Mezzio\Rbac\Middleware;
 
 use Mezzio\Router\RouteResult;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
@@ -311,6 +312,341 @@ final class AuthorizeMiddlewareTest extends TestCase
         $guard->expects(self::once())->method('authorize')->with($request, 'posts.update', []);
 
         (new AuthorizeMiddleware($guard))->process($request, $this->handlerReturning($this->createStub(ResponseInterface::class)));
+    }
+
+    #[Test]
+    public function authorizesEveryListedPermissionInOrder(): void
+    {
+        $request = $this->request([], $this->routeResult([
+            RbacAttribute::Permissions->value => [
+                [
+                    'permission' => 'a',
+                    'context'    => [],
+                ],
+                [
+                    'permission' => 'b',
+                    'context'    => [],
+                ],
+            ],
+        ]));
+
+        $calls    = [];
+        $response = $this->createStub(ResponseInterface::class);
+
+        self::assertSame(
+            $response,
+            (new AuthorizeMiddleware($this->recordingGuard($calls)))->process($request, $this->handlerReturning($response)),
+        );
+        self::assertSame([['a', []], ['b', []]], $calls);
+    }
+
+    #[Test]
+    public function stopsAtFirstDeniedListedPermission(): void
+    {
+        $request = $this->request([], $this->routeResult([
+            RbacAttribute::Permissions->value => [
+                [
+                    'permission' => 'a',
+                    'context'    => [],
+                ],
+                [
+                    'permission' => 'b',
+                    'context'    => [],
+                ],
+                [
+                    'permission' => 'c',
+                    'context'    => [],
+                ],
+            ],
+        ]));
+
+        $calls = [];
+        $guard = $this->recordingGuard($calls, 'b');
+
+        $handler = $this->createMock(RequestHandlerInterface::class);
+        $handler->expects(self::never())->method('handle');
+
+        try {
+            (new AuthorizeMiddleware($guard))->process($request, $handler);
+            self::fail('Expected AuthorizationException.');
+        } catch (AuthorizationException $authorizationException) {
+            self::assertSame('b', $authorizationException->getPermission());
+        }
+
+        self::assertSame([['a', []], ['b', []]], $calls);
+    }
+
+    #[Test]
+    public function resolvesContextPerListedPermission(): void
+    {
+        $request = $this->request([
+            'id' => '7',
+        ], $this->routeResult([
+            RbacAttribute::Permissions->value => [
+                [
+                    'permission' => 'a',
+                    'context'    => [
+                        'postId' => 'id',
+                    ],
+                ],
+                [
+                    'permission' => 'b',
+                    'context'    => [],
+                ],
+            ],
+        ]));
+
+        $calls = [];
+        (new AuthorizeMiddleware($this->recordingGuard($calls)))
+            ->process($request, $this->handlerReturning($this->createStub(ResponseInterface::class)))
+        ;
+
+        self::assertSame([[
+            'a', [
+                'postId' => '7',
+            ]], ['b', []]], $calls);
+    }
+
+    #[Test]
+    public function requestAttributeContextOverridesEveryListedContext(): void
+    {
+        $request = $this->request([
+            RbacAttribute::Context->value => [
+                'k' => 'id',
+            ],
+            'id'                          => '7',
+        ], $this->routeResult([
+            RbacAttribute::Permissions->value => [
+                [
+                    'permission' => 'a',
+                    'context'    => [
+                        'postId' => 'id',
+                    ],
+                ],
+                [
+                    'permission' => 'b',
+                    'context'    => [],
+                ],
+            ],
+        ]));
+
+        $calls = [];
+        (new AuthorizeMiddleware($this->recordingGuard($calls)))
+            ->process($request, $this->handlerReturning($this->createStub(ResponseInterface::class)))
+        ;
+
+        self::assertSame([[
+            'a', [
+                'k' => '7',
+            ]], [
+                'b', [
+                    'k' => '7',
+                ]]], $calls);
+    }
+
+    #[Test]
+    public function requestAttributePermissionReplacesListedPermissions(): void
+    {
+        $request = $this->request([
+            RbacAttribute::Permission->value => 'x',
+        ], $this->routeResult([
+            RbacAttribute::Permissions->value => [
+                [
+                    'permission' => 'a',
+                    'context'    => [],
+                ],
+            ],
+        ]));
+
+        $calls = [];
+        (new AuthorizeMiddleware($this->recordingGuard($calls)))
+            ->process($request, $this->handlerReturning($this->createStub(ResponseInterface::class)))
+        ;
+
+        self::assertSame([['x', []]], $calls);
+    }
+
+    #[Test]
+    public function listWinsOverLegacySingleRouteOption(): void
+    {
+        $request = $this->request([], $this->routeResult([
+            RbacAttribute::Permissions->value => [
+                [
+                    'permission' => 'a',
+                    'context'    => [],
+                ],
+            ],
+            RbacAttribute::Permission->value  => 'legacy',
+        ]));
+
+        $calls = [];
+        (new AuthorizeMiddleware($this->recordingGuard($calls)))
+            ->process($request, $this->handlerReturning($this->createStub(ResponseInterface::class)))
+        ;
+
+        self::assertSame([['a', []]], $calls);
+    }
+
+    #[Test]
+    public function emptyListFallsBackToLegacyRouteOption(): void
+    {
+        $request = $this->request([], $this->routeResult([
+            RbacAttribute::Permissions->value => [],
+            RbacAttribute::Permission->value  => 'legacy',
+        ]));
+
+        $calls = [];
+        (new AuthorizeMiddleware($this->recordingGuard($calls)))
+            ->process($request, $this->handlerReturning($this->createStub(ResponseInterface::class)))
+        ;
+
+        self::assertSame([['legacy', []]], $calls);
+    }
+
+    #[Test]
+    #[DataProvider('invalidListEntries')]
+    public function strictModeRejectsListWithInvalidEntryBeforeAnyCheck(mixed $invalidEntry): void
+    {
+        $request = $this->request([], $this->routeResult([
+            RbacAttribute::Permissions->value => [
+                [
+                    'permission' => 'ok',
+                    'context'    => [],
+                ],
+                $invalidEntry,
+            ],
+        ]));
+
+        $guard = $this->createMock(RequestGuardInterface::class);
+        $guard->expects(self::never())->method('authorize');
+
+        $handler = $this->createMock(RequestHandlerInterface::class);
+        $handler->expects(self::never())->method('handle');
+
+        $this->expectException(AuthorizationException::class);
+        $this->expectExceptionMessage('Authorization metadata is required.');
+
+        (new AuthorizeMiddleware($guard))->process($request, $handler);
+    }
+
+    #[Test]
+    public function strictModeRejectsNonArrayPermissionsOption(): void
+    {
+        $request = $this->request([], $this->routeResult([
+            RbacAttribute::Permissions->value => 'a',
+            RbacAttribute::Permission->value  => 'legacy',
+        ]));
+
+        $guard = $this->createMock(RequestGuardInterface::class);
+        $guard->expects(self::never())->method('authorize');
+
+        $this->expectException(AuthorizationException::class);
+        $this->expectExceptionMessage('Authorization metadata is required.');
+
+        (new AuthorizeMiddleware($guard))->process($request, $this->handlerReturning($this->createStub(ResponseInterface::class)));
+    }
+
+    #[Test]
+    #[DataProvider('invalidListEntries')]
+    public function permissiveModeSkipsInvalidEntries(mixed $invalidEntry): void
+    {
+        $request = $this->request([], $this->routeResult([
+            RbacAttribute::Permissions->value => [
+                $invalidEntry,
+                [
+                    'permission' => 'ok',
+                    'context'    => [],
+                ],
+            ],
+        ]));
+
+        $calls = [];
+        (new AuthorizeMiddleware($this->recordingGuard($calls), false))
+            ->process($request, $this->handlerReturning($this->createStub(ResponseInterface::class)))
+        ;
+
+        self::assertSame([['ok', []]], $calls);
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function invalidListEntries(): iterable
+    {
+        yield 'not an array' => ['a'];
+
+        yield 'empty array' => [[]];
+
+        yield 'empty permission' => [[
+            'permission' => '',
+        ]];
+
+        yield 'whitespace permission' => [[
+            'permission' => '   ',
+        ]];
+
+        yield 'non-string permission' => [[
+            'permission' => 5,
+        ]];
+    }
+
+    #[Test]
+    public function permissiveModeFallsBackToLegacyWhenAllEntriesInvalid(): void
+    {
+        $request = $this->request([], $this->routeResult([
+            RbacAttribute::Permissions->value => [[
+                'permission' => '',
+            ], 'a'],
+            RbacAttribute::Permission->value  => 'legacy',
+        ]));
+
+        $calls = [];
+        (new AuthorizeMiddleware($this->recordingGuard($calls), false))
+            ->process($request, $this->handlerReturning($this->createStub(ResponseInterface::class)))
+        ;
+
+        self::assertSame([['legacy', []]], $calls);
+    }
+
+    #[Test]
+    public function permissiveModePassesThroughWhenAllEntriesInvalidAndNoLegacyOption(): void
+    {
+        $request = $this->request([], $this->routeResult([
+            RbacAttribute::Permissions->value => 'a',
+        ]));
+
+        $guard = $this->createMock(RequestGuardInterface::class);
+        $guard->expects(self::never())->method('authorize');
+
+        $response = $this->createStub(ResponseInterface::class);
+
+        self::assertSame(
+            $response,
+            (new AuthorizeMiddleware($guard, false))->process($request, $this->handlerReturning($response)),
+        );
+    }
+
+    /**
+     * @param list<array{string, array<string, mixed>}> $calls
+     */
+    private function recordingGuard(array &$calls, ?string $deniedPermission = null): RequestGuardInterface
+    {
+        $guard = $this->createStub(RequestGuardInterface::class);
+        $guard->method('authorize')
+            ->willReturnCallback(static function(
+                ServerRequestInterface $request,
+                string $permission,
+                array $context = [],
+            ) use (&$calls, $deniedPermission): void {
+                $calls[] = [$permission, $context];
+
+                if ($permission === $deniedPermission) {
+                    throw new AuthorizationException($permission);
+                }
+            })
+        ;
+
+        return $guard;
     }
 
     /**
